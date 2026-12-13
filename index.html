@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>3D Avto Poyga</title>
+    <meta name="description" content="Three.js va cannon-es asosidagi 3D avto poyga o'yini" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- ================= HUD ================= -->
+      <div id="hud" class="hidden">
+        <div class="hud-top">
+          <div class="hud-chip">
+            <span class="chip-label">REJIM</span>
+            <strong id="hud-mode">Cheksiz shosse</strong>
+          </div>
+          <div class="hud-chip timer-chip">
+            <span class="chip-label" id="hud-timer-label">MASOFA</span>
+            <strong id="hud-timer" class="mono">0 m</strong>
+          </div>
+          <div class="hud-chip coin-chip">
+            <span class="coin-dot"></span>
+            <span class="chip-label">TANGA</span>
+            <strong id="hud-coins" class="mono">0</strong>
+          </div>
+        </div>
+
+        <div class="hud-left">
+          <div class="speedo-wrap">
+            <svg class="speedo" viewBox="0 0 200 118" aria-hidden="true">
+              <defs>
+                <linearGradient id="speedGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#28e0ff" />
+                  <stop offset="55%" stop-color="#7af7c8" />
+                  <stop offset="80%" stop-color="#ffd166" />
+                  <stop offset="100%" stop-color="#ff3b6b" />
+                </linearGradient>
+                <filter id="speedGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="4" result="b" />
+                  <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+                </filter>
+              </defs>
+              <path class="speedo-track" d="M20 105 A80 80 0 0 1 180 105" />
+              <path id="speedo-fill" class="speedo-fill" d="M20 105 A80 80 0 0 1 180 105" />
+              <g id="speedo-ticks"></g>
+              <line id="speedo-needle" x1="100" y1="105" x2="100" y2="42" />
+              <circle cx="100" cy="105" r="6" class="speedo-hub" />
+            </svg>
+            <div class="speedo-read">
+              <span id="hud-speed">0</span>
+              <small>km/soat</small>
+            </div>
+          </div>
+
+          <div class="bar-block">
+            <div class="bar-head">
+              <span class="chip-label">NITRO</span>
+              <span id="hud-nitro-val" class="mono mini">100%</span>
+            </div>
+            <div class="bar nitro-bar"><div id="hud-nitro" class="bar-fill nitro"></div></div>
+          </div>
+
+          <div class="bar-block">
+            <div class="bar-head">
+              <span class="chip-label">MUSTAHKAMLIK</span>
+              <span id="hud-health-val" class="mono mini">100%</span>
+            </div>
+            <div class="bar health-bar"><div id="hud-health" class="bar-fill health"></div></div>
+          </div>
+
+          <div class="badge-row" id="hud-badges"></div>
+        </div>
+
+        <div class="hud-right">
+          <div class="minimap-card">
+            <div class="minimap-head">
+              <span class="chip-label">YO'L XARITASI</span>
+              <span id="hud-cam" class="mini tag">Orqa</span>
+            </div>
+            <canvas id="minimap" width="132" height="196"></canvas>
+            <div class="minimap-foot mono"><span id="hud-dist">0 m</span><span id="hud-best">Rekord: 0</span></div>
+          </div>
+        </div>
+
+        <div class="hud-bottom">
+          <div class="keys">
+            <span><kbd>W</kbd><kbd>S</kbd> gaz / tormoz</span>
+            <span><kbd>A</kbd><kbd>D</kbd> boshqarish</span>
+            <span><kbd>Space</kbd> qo'l tormozi</span>
+            <span><kbd>Shift</kbd> nitro</span>
+            <span><kbd>C</kbd> kamera</span>
+            <span><kbd>Esc</kbd> pauza</span>
+          </div>
+          <div id="hud-toast" class="toast"></div>
+        </div>
+
+        <div id="hud-flash" class="flash"></div>
+      </div>
+
+      <!-- ================= TOUCH CONTROLS ================= -->
+      <div id="touch-controls" class="touch-controls">
+        <div class="tc-top">
+          <button class="tc-mini" data-tap="camera" aria-label="Kamera">
+            <svg viewBox="0 0 24 24"><path d="M3 8h3l2-3h8l2 3h3v11H3z" /><circle cx="12" cy="13" r="3.4" /></svg>
+            <span>KAMERA</span>
+          </button>
+          <button class="tc-mini" data-tap="pause" aria-label="Pauza">
+            <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14" /></svg>
+            <span>PAUZA</span>
+          </button>
+        </div>
+
+        <div class="tc-steer">
+          <button class="tc-btn tc-arrow" data-touch="left" aria-label="Chapga">
+            <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+            <span>CHAP</span>
+          </button>
+          <button class="tc-btn tc-arrow" data-touch="right" aria-label="O'ngga">
+            <svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" /></svg>
+            <span>O'NG</span>
+          </button>
+        </div>
+
+        <div class="tc-pedals">
+          <button class="tc-btn tc-nitro" data-touch="nitro" aria-label="Nitro">
+            <svg viewBox="0 0 24 24"><path d="M13 2 5 14h6l-1 8 8-12h-6l1-8z" /></svg>
+            <span>NITRO</span>
+          </button>
+          <div class="tc-pedal-col">
+            <button class="tc-btn tc-brake" data-touch="back" aria-label="Tormoz">
+              <svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" /></svg>
+              <span>TORMOZ</span>
+            </button>
+            <button class="tc-btn tc-gas" data-touch="forward" aria-label="Gaz">
+              <svg viewBox="0 0 24 24"><path d="M8 5l8 7-8 7" /></svg>
+              <span>GAZ</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================= SCREENS ================= -->
+      <div id="overlay" class="overlay">
+
+        <!-- Main menu -->
+        <section id="screen-menu" class="screen active">
+          <div class="menu-shell">
+            <div class="brand">
+              <span class="brand-kicker">THREE.JS · CANNON-ES</span>
+              <h1>3D AVTO<span>POYGA</span></h1>
+              <p class="brand-sub">Cheksiz shosse · Nitro · Tramplinlar · Tungi neon</p>
+            </div>
+
+            <div class="menu-panel">
+              <div class="menu-col">
+                <span class="section-label">O'yin rejimi</span>
+                <button class="btn primary" data-action="start-endless">
+                  <span class="btn-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M3 17c4-1 5-10 9-10s5 9 9 8" /></svg>
+                  </span>
+                  <span class="btn-text"><strong>Cheksiz shosse</strong><small>Tezlik va tanga yig'ish</small></span>
+                </button>
+                <button class="btn" data-action="start-time">
+                  <span class="btn-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" /><path d="M12 9v4l3 2M9 2h6" /></svg>
+                  </span>
+                  <span class="btn-text"><strong>Vaqtga qarshi</strong><small>90 soniyada eng uzoq masofa</small></span>
+                </button>
+                <button class="btn" data-action="garage">
+                  <span class="btn-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M3 21V9l9-6 9 6v12" /><path d="M7 21v-6h10v6" /></svg>
+                  </span>
+                  <span class="btn-text"><strong>Garaj va tyuning</strong><small>Rang, dvigatel, tormoz, nitro</small></span>
+                </button>
+                <button class="btn" data-action="records">
+                  <span class="btn-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></svg>
+                  </span>
+                  <span class="btn-text"><strong>Rekordlar</strong><small>Eng yaxshi natijalar</small></span>
+                </button>
+              </div>
+
+              <div class="menu-col side">
+                <span class="section-label">Ob-havo va vaqt</span>
+                <div class="env-grid" id="env-grid">
+                  <button class="env-tile active" data-env="day"><span class="env-swatch day"></span><strong>Kunduzi</strong></button>
+                  <button class="env-tile" data-env="sunset"><span class="env-swatch sunset"></span><strong>Shafaq</strong></button>
+                  <button class="env-tile" data-env="night"><span class="env-swatch night"></span><strong>Neon tun</strong></button>
+                  <button class="env-tile" data-env="rain"><span class="env-swatch rain"></span><strong>Yomg'ir</strong></button>
+                </div>
+
+                <span class="section-label">Mashina rangi</span>
+                <div class="swatch-row" id="menu-swatches"></div>
+
+                <div class="stat-box">
+                  <div><span>Hisobdagi tanga</span><strong id="menu-coins" class="mono">0</strong></div>
+                  <div><span>Eng uzoq masofa</span><strong id="menu-best" class="mono">0 m</strong></div>
+                </div>
+                <div class="menu-note" id="menu-note"></div>
+
+                <div class="settings-row">
+                  <button class="icon-btn" id="menu-sound" aria-label="Ovoz">
+                    <svg viewBox="0 0 24 24" class="ico-on"><path d="M4 9v6h4l5 4V5L8 9H4Z" /><path d="M16 8a5 5 0 0 1 0 8" /></svg>
+                  </button>
+                  <span class="settings-hint">Ovoz yoqilgan</span>
+                </div>
+              </div>
+            </div>
+
+            <footer class="menu-foot">
+              <span>Barcha grafika va ovoz brauzerda generatsiya qilinadi</span>
+              <span class="mono">v1.0</span>
+            </footer>
+          </div>
+        </section>
+
+        <!-- Garage -->
+        <section id="screen-garage" class="screen">
+          <div class="panel wide">
+            <header class="panel-head">
+              <div>
+                <span class="section-label">Garaj</span>
+                <h2>Tyuning</h2>
+              </div>
+              <div class="panel-coins"><span class="coin-dot"></span><strong id="garage-coins" class="mono">0</strong></div>
+            </header>
+
+            <div class="garage-grid">
+              <div class="garage-col">
+                <span class="section-label">Kuzov rangi</span>
+                <div class="swatch-row big" id="garage-swatches"></div>
+                <div class="garage-note" id="garage-note">Rangni tanlang — o'zgarish darhol saqlanadi.</div>
+              </div>
+              <div class="garage-col">
+                <span class="section-label">Yaxshilash</span>
+                <div class="upgrade-list" id="upgrade-list"></div>
+              </div>
+            </div>
+
+            <div class="panel-foot">
+              <button class="btn ghost" data-action="back-menu">Orqaga</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Records -->
+        <section id="screen-records" class="screen">
+          <div class="panel">
+            <header class="panel-head">
+              <div>
+                <span class="section-label">Statistika</span>
+                <h2>Rekordlar jadvali</h2>
+              </div>
+            </header>
+            <div class="record-list" id="record-list"></div>
+            <div class="panel-foot">
+              <button class="btn ghost" data-action="back-menu">Orqaga</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause -->
+        <section id="screen-pause" class="screen">
+          <div class="panel narrow">
+            <span class="section-label">Pauza</span>
+            <h2>O'yin to'xtatildi</h2>
+            <div class="pause-env" id="pause-env"></div>
+            <div class="pause-actions">
+              <button class="btn primary" data-action="resume">Davom etish</button>
+              <button class="btn" data-action="restart">Qayta boshlash</button>
+              <button class="btn ghost" data-action="quit">Asosiy menyu</button>
+            </div>
+            <div class="pause-cam">
+              <button class="btn ghost small" data-action="camera" id="pause-cam-btn">Kamera: Orqa</button>
+              <button class="btn ghost small" id="pause-sound">Ovoz: Yoqilgan</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game over -->
+        <section id="screen-over" class="screen">
+          <div class="panel narrow result">
+            <span class="section-label" id="over-kicker">Poyga tugadi</span>
+            <h2 id="over-title">Yaxshi harakat!</h2>
+            <div class="result-grid">
+              <div><span>Masofa</span><strong id="over-dist" class="mono">0 m</strong></div>
+              <div><span>Tangalar</span><strong id="over-coins" class="mono">0</strong></div>
+              <div><span>Eng yuqori tezlik</span><strong id="over-speed" class="mono">0 km/soat</strong></div>
+              <div><span>Rekord</span><strong id="over-record" class="mono">0 m</strong></div>
+            </div>
+            <div id="over-new" class="new-record hidden">YANGI REKORD</div>
+            <div class="pause-actions">
+              <button class="btn primary" data-action="restart">Yana o'ynash</button>
+              <button class="btn" data-action="garage">Garaj</button>
+              <button class="btn ghost" data-action="quit">Asosiy menyu</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div id="loader" class="loader">
+        <div class="loader-ring"></div>
+        <span>Trassa yuklanmoqda...</span>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
