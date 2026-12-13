@@ -5,10 +5,14 @@ on:
   push:
     branches: [main, master]
 
+permissions:
+  contents: read
+
 jobs:
   build-apk:
     name: Debug APK yig'ish
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Kodni olish
@@ -25,9 +29,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
 
+      # v3 "tools" paketini o'rnatmoqchi bo'ladi, Google esa uni olib tashlagan.
+      # Shu sabab v4 ishlatiladi.
       - name: Android SDK o'rnatish
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
+          log-accepted-android-sdk-licenses: false
+
+      - name: SDK litsenziyalarini tasdiqlash
+        run: yes | sdkmanager --licenses > /dev/null 2>&1 || true
 
       - name: Paketlarni o'rnatish
         run: npm ci
@@ -42,11 +55,12 @@ jobs:
           fi
           npx cap sync android
 
+      - name: gradlew ni bajariladigan qilish
+        run: chmod +x android/gradlew
+
       - name: Debug APK yig'ish
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: APK faylini yuklash
         uses: actions/upload-artifact@v4
